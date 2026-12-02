@@ -3,6 +3,18 @@ import type { ModuleMeta } from './types'
 // 工作台从此处读取各模块的字段、状态和可执行操作。
 export const MODULES: ModuleMeta[] = [
   {
+    key: "capacity_review",
+    name: "人数容量联审",
+    entity: "确认包",
+    desc: "把新人方案确认稿和场地有效座量一起送审，形成可兑现的新人确认包并保留独占档位。",
+    fields: ["方案ID", "场地记录ID", "档期", "承诺人数", "布置方式", "可兑现", "占位", "备注说明"],
+    statuses: ["待送审", "已送审", "已确认", "待重审", "不通过", "已撤回"],
+    actions: [],
+    hold: null,
+    actionTargets: {},
+    metrics: ["确认包总数", "待复核", "可兑现"],
+  },
+  {
     key: "proposal",
     name: "婚礼方案",
     entity: "方案书",

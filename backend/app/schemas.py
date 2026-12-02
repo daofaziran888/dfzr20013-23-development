@@ -29,3 +29,5 @@ class EntryPayload(BaseModel):
 class ActionPayload(BaseModel):
     action: str
     remark: str | None = None
+    # 复核/更正这类动作需要带业务参数（布置方式、容量、确认包 ID 等）。
+    values: dict[str, Any] = Field(default_factory=dict)

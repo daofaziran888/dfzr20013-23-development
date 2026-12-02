@@ -68,3 +68,90 @@ export async function loadOverview(): Promise<OverviewResult> {
   if (!response.ok) throw new Error('运营概览读取失败')
   return await response.json()
 }
+
+// ===== 人数容量联审 =====
+
+import type { CapacityCandidate, Grant, ReviewPackage, SlotState } from '@/data/capacity'
+
+export async function listReviewPackages(status?: string): Promise<ReviewPackage[]> {
+  const query = status ? `?status=${encodeURIComponent(status)}` : ''
+  const response = await request(`/api/capacity_review/packages${query}`)
+  if (!response.ok) throw new Error('确认包读取失败')
+  return (await response.json()) as ReviewPackage[]
+}
+
+export async function getReviewPackage(id: number): Promise<ReviewPackage> {
+  const response = await request(`/api/capacity_review/packages/${id}`)
+  if (!response.ok) throw new Error('确认包读取失败')
+  return (await response.json()) as ReviewPackage
+}
+
+export async function createReviewPackage(values: {
+  方案ID: number
+  场地记录ID: number
+  档期?: string
+  登记编号?: string
+  代办授权?: Grant[]
+}): Promise<ActionResult & { entry?: ReviewPackage }> {
+  const response = await request('/api/capacity_review/packages', {
+    method: 'POST',
+    body: JSON.stringify(values),
+  })
+  return await response.json()
+}
+
+export async function submitReviewPackage(id: number): Promise<ActionResult> {
+  const response = await request(`/api/capacity_review/packages/${id}/submit`, {
+    method: 'POST',
+    body: '{}',
+  })
+  return await response.json()
+}
+
+export async function reviewReviewPackage(
+  id: number,
+  values: { 布置方式?: string; 档期?: string },
+): Promise<ActionResult & { entry?: ReviewPackage }> {
+  const response = await request(`/api/capacity_review/packages/${id}/review`, {
+    method: 'POST',
+    body: JSON.stringify(values),
+  })
+  return await response.json()
+}
+
+export async function reviseVenueCapacity(
+  venueId: number,
+  capacities: Record<string, number>,
+  reason?: string,
+): Promise<ActionResult> {
+  const response = await request(`/api/capacity_review/venue/${venueId}/revision`, {
+    method: 'POST',
+    body: JSON.stringify({ 容量: capacities, 原因: reason }),
+  })
+  return await response.json()
+}
+
+export async function approvePackageCapacity(
+  packageId: number,
+  values: { 场地记录ID: number; 布置方式: string; 容量: number },
+): Promise<ActionResult> {
+  const response = await request(`/api/capacity_review/packages/${packageId}/capacity`, {
+    method: 'POST',
+    body: JSON.stringify(values),
+  })
+  return await response.json()
+}
+
+export async function fetchCapacityCandidates(
+  packageId: number,
+): Promise<CapacityCandidate[]> {
+  const payload = await getReviewPackage(packageId)
+  return payload.容量候选 ?? []
+}
+
+export async function fetchSlotState(venueId: number): Promise<SlotState[]> {
+  const response = await request(`/api/venue/${venueId}`)
+  if (!response.ok) throw new Error('场地档位读取失败')
+  const venue = (await response.json()) as { 档位?: SlotState[] }
+  return venue.档位 ?? []
+}

@@ -31,19 +31,42 @@ class Store:
         return sqlite3.connect(self.path, timeout=10)
 
     @contextmanager
-    def edit(self, module):
+    def edit_many(self, *modules):
+        """Open one write transaction over several modules.
+
+        Joint reviews need the proposal, venue and confirmation package to be
+        validated against the same snapshot.  Holding a single SQLite write
+        transaction and committing the module blobs only after every check
+        passed keeps that snapshot consistent.
+        """
+        active = self.active.get()
+        if active is not None:
+            # 嵌套调用：外层事务已持有快照。把新涉及的模块读入同一份快照，
+            # 提交时随外层一起落库，避免内层改动写到另一个列表后丢失。
+            for module in modules:
+                active["records"].setdefault(module, self.read(active["db"], module))
+            yield active["records"]
+            return
         with closing(self.connect()) as db, db:
             db.execute("BEGIN IMMEDIATE")
-            records = self.read(db, module)
-            token = self.active.set((db, module, records))
             try:
-                yield
-                db.execute(
-                    "UPDATE modules SET records=? WHERE name=?",
-                    (json.dumps(records, ensure_ascii=False), module),
-                )
+                records = {module: self.read(db, module) for module in modules}
+                token = self.active.set({"db": db, "records": records})
+                yield records
+                # 嵌套调用可能追加了模块，一并提交。
+                for module, rows in records.items():
+                    db.execute(
+                        "UPDATE modules SET records=? WHERE name=?",
+                        (json.dumps(rows, ensure_ascii=False), module),
+                    )
             finally:
-                self.active.reset(token)
+                if active is None:
+                    self.active.reset(token)
+
+    @contextmanager
+    def edit(self, module):
+        with self.edit_many(module) as records:
+            yield records[module]
 
     @staticmethod
     def read(db, module):
@@ -58,8 +81,8 @@ class Store:
     def rows(self, module):
         active = self.active.get()
         if active:
-            db, current, records = active
-            return records if module == current else self.read(db, module)
+            db, records = active["db"], active["records"]
+            return records[module] if module in records else self.read(db, module)
         with closing(self.connect()) as db:
             return self.read(db, module)
 

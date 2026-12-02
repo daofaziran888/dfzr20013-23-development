@@ -11,7 +11,8 @@
 .
 ├── frontend/                 Vue 3 + Vite + TypeScript 前端
 │   ├── src/views/WorkbenchView.vue|tsx  全部模块共享工作台
-│   ├── src/data/modules.ts              18个业务模块配置
+│   ├── src/views/CapacityReviewView.vue 人数容量联审送审页
+│   ├── src/data/modules.ts              19个业务模块配置
 │   ├── src/api/              统一请求封装
 │   └── vite.config.ts        dev server 配置（open: false）
 ├── backend/                  FastAPI（Python） 后端
@@ -50,6 +51,7 @@ npm run dev
 
 | 模块 | 目录 | 业务对象 | 主要字段 |
 | --- | --- | --- | --- |
+| 人数容量联审 | `capacity_review` | 新人确认包 | 方案确认稿、场地有效座量、决定档期、占位 |
 | 婚礼方案 | `proposal` | 方案书 | 婚礼主题、场地类型、宾客规模 |
 | 场地面审 | `venue` | 场地记录 | 场地名称、可用档期、容纳人数 |
 | 供应商报价 | `vendor_quote` | 报价单 | 供应商名称、服务品类、单价明细 |
@@ -72,6 +74,28 @@ npm run dev
 ## 约定
 
 - 全部模块共享`frontend/src/views/WorkbenchView.vue|tsx`和一套资源路由。
-- 各模块的校验和状态流转位于对应的服务文件中。
+- 每个模块的校验和状态流转位于对应的服务文件中。
 - 列表接口统一返回 `{ items, total, page, size }`，动作接口统一返回 `{ ok, message }`。
 - 状态流转只允许在 `app/services` 里改，路由层不做业务判断。
+
+## 人数容量联审
+
+`capacity_review` 把新人方案确认稿和场地有效座量放进同一份"新人确认包"，
+人数、场地、档期、布置方式和可布置容量五者必须来自同一个场地版本。
+
+- 送审页：`/capacity_review`（`frontend/src/views/CapacityReviewView.vue`）。
+  刷新或重新进入页面会从服务端恢复原确认包，并读到与场地同步后的真实档位。
+- 送审：`POST /api/capacity_review/packages`；提交联审：`POST .../{id}/submit`；
+  执行复核：`POST .../{id}/review`（`{"布置方式": "原布景" | "简版布景"}`）。
+- 场地更正（同一版本的多个布置容量）：`POST /api/capacity_review/venue/{id}/revision`
+  例如 `{"容量": {"原布景": 108, "简版布景": 122}}`。
+- 消费：场地面审动作 `消费确认包` / `核验允入人数`；布置工程动作
+  `搭建预约` / `试办预约`；宾客名册动作 `续办候补`。
+- 状态：`待送审 → 已送审 → 已确认`；场地改版后未确认的包回到 `待送审`，
+  已确认的旧包保留当时实际达成的人数与布置，兑现不了才转 `待重审` 并释放档位。
+
+回归测试：
+
+```bash
+cd backend && PYTHONPATH=. .venv/bin/python tests/test_capacity_review.py
+```

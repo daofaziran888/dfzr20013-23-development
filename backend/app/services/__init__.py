@@ -4,6 +4,7 @@ from __future__ import annotations
 from app.services.base import BaseModuleService
 from app.services.proposal import ProposalService
 from app.services.venue import VenueService
+from app.services.review import CapacityReviewService
 from app.services.vendor_quote import VendorQuoteService
 from app.services.runway import RunwayService
 from app.services.cost_control import CostControlService
@@ -24,6 +25,7 @@ from app.services.post_wedding import PostWeddingService
 SERVICES: dict[str, BaseModuleService] = {
     "proposal": ProposalService(),
     "venue": VenueService(),
+    "capacity_review": CapacityReviewService(),
     "vendor_quote": VendorQuoteService(),
     "runway": RunwayService(),
     "cost_control": CostControlService(),
